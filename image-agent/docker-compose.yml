@@ -17,22 +17,19 @@ services:
               capabilities: [gpu]
     restart: unless-stopped
 
-  # ---- your existing services plug in here ----
-  # backend:
-  #   build: ./backend
-  #   environment:
-  #     AGENT_API_URL: http://agent-api:8000
-  #     AGENT_API_KEY: ${AGENT_API_KEY}
-  #   depends_on:
-  #     agent-api:
-  #       condition: service_healthy
-  #   ports: ["3000:3000"]
-  #
-  # frontend:
-  #   build: ./frontend
-  #   environment:
-  #     VITE_API_URL: http://localhost:3000     # the frontend only ever talks to YOUR backend
-  #   ports: ["5173:80"]
+  web:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      AGENT_API_URL: http://agent-api:8000
+      AGENT_API_KEY: ${AGENT_API_KEY:?Set AGENT_API_KEY in .env}
+    depends_on:
+      agent-api:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
 
 volumes:
   models:

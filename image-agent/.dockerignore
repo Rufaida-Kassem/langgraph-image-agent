@@ -1,0 +1,7 @@
+.env
+.env.*
+.git
+agent-api
+backend/tests
+**/__pycache__
+**/.pytest_cache

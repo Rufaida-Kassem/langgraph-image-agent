@@ -1,23 +1,24 @@
 # Image Agent: API + Docker
 
 ```
-Frontend  ──HTTP──▶  Backend (your server)  ──HTTP + X-API-Key──▶  agent-api (this repo, GPU container)
-(browser)            auth, users, storage                           FastAPI + LangGraph + Gemini + SDXL-Turbo
+Frontend  ──HTTP──▶  web (this repo)  ──HTTP + X-API-Key──▶  agent-api (GPU container)
+(browser)            FastAPI proxy + UI                         LangGraph + Gemini + SDXL-Turbo
 ```
 
-The frontend never talks to the agent directly. Your backend owns user auth, rate limits, and the `X-API-Key`.
+The browser only talks to the web service. The web backend keeps the agent key private and proxies sessions, messages, and images.
 
 ## Run it
 
 ```bash
 cp .env.example .env          # fill in GOOGLE_API_KEY and AGENT_API_KEY
 docker compose up --build     # first start downloads the model (several GB); it is cached in the `models` volume
+                             # open http://localhost:3000 for the chatbot
 curl localhost:8000/health    # {"status":"ok","model_loaded":true,"device":"cuda",...}
 ```
 
 Needs an NVIDIA GPU host with the NVIDIA Container Toolkit. To develop your backend/frontend on a laptop
 without a GPU, set `MOCK_IMAGES=1` (placeholder images) and delete the `deploy:` block in `docker-compose.yml`.
-Interactive docs: http://localhost:8000/docs
+The web backend docs are at http://localhost:3000/docs. The internal agent API docs are at http://localhost:8000/docs.
 
 ## API
 
@@ -45,7 +46,18 @@ curl -s -X POST localhost:8000/v1/sessions/$SID/messages -H "$KEY" -H "Content-T
 Errors: `401` bad key, `404` unknown/expired session, `409` previous message still processing (or session broken: start a new one),
 `422` bad body, `429` session/message limit, `502` the LLM or image model failed.
 
-## Linking the backend (Node/TypeScript example; same idea in any language)
+## Web app and backend
+
+`frontend/index.html` is a small standalone chat interface. The FastAPI backend in `backend/` serves it
+and provides `/api/chat/sessions`, `/api/chat/sessions/{id}/messages`, session history, and image-proxy
+routes. It maps browser session IDs to agent session IDs and rewrites image URLs, so the browser never
+receives the upstream agent address or `AGENT_API_KEY`.
+
+The demo backend keeps session mappings in memory and has no user authentication or rate limiting.
+Add both before exposing it publicly; the agent also keeps conversations in memory and should run as
+a single worker/replica.
+
+## Calling the agent directly from another backend
 
 ```ts
 // agent.client.ts
@@ -63,12 +75,19 @@ export const sendMessage = async (id: string, text: string) =>
 export const getImage = async (url: string) => Buffer.from(await (await call(url)).arrayBuffer());
 ```
 
-Expose your own routes (behind YOUR user auth), for example:
+The included backend exposes routes similar to:
 `POST /api/chat/sessions`, `POST /api/chat/sessions/:id/messages`, `GET /api/chat/images/:file`.
-Store `session_id` against the logged-in user and check ownership on every call; the id is the only handle to a conversation.
-Rewrite `image.url` to your own image route before returning it, so the browser never sees the agent's address or key.
+For a production app, store session IDs against the logged-in user and check ownership on every call.
 
-## Frontend (React) calling YOUR backend
+Run the web backend tests locally with:
+
+```bash
+cd backend
+python -m pip install -r requirements.txt pytest
+python -m pytest -q
+```
+
+## Frontend integration example
 
 ```tsx
 async function send(sessionId: string, text: string) {

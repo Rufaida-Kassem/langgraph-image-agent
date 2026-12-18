@@ -1,0 +1,39 @@
+services:
+  agent-api:
+    build: ./agent-api
+    env_file: .env
+    ports:
+      - "8000:8000"          # local development only. In production remove this line:
+                             # the backend reaches the agent at http://agent-api:8000 on the compose network.
+    volumes:
+      - models:/models       # cached model weights (no re-download on restart)
+      - images:/data/images
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  # ---- your existing services plug in here ----
+  # backend:
+  #   build: ./backend
+  #   environment:
+  #     AGENT_API_URL: http://agent-api:8000
+  #     AGENT_API_KEY: ${AGENT_API_KEY}
+  #   depends_on:
+  #     agent-api:
+  #       condition: service_healthy
+  #   ports: ["3000:3000"]
+  #
+  # frontend:
+  #   build: ./frontend
+  #   environment:
+  #     VITE_API_URL: http://localhost:3000     # the frontend only ever talks to YOUR backend
+  #   ports: ["5173:80"]
+
+volumes:
+  models:
+  images:

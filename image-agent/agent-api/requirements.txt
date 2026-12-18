@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+pydantic>=2
+langgraph
+google-genai
+diffusers
+transformers
+accelerate
+safetensors
+torch
+pillow
+# Tip: after your first successful build, run `pip freeze` inside the container
+# and pin these versions so rebuilds are reproducible.
